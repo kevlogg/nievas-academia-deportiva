@@ -16,14 +16,18 @@ import {
   UserPlus,
   User,
   CheckCircle2,
+  KeyRound,
+  ArrowLeft,
+  Send,
 } from "lucide-react";
 import { loginAction, registerAction } from "@/lib/actions/auth.actions";
+import { createClient } from "@/lib/supabase/client";
 import { InstallAppButton } from "@/components/pwa/InstallAppButton";
 import { UserRole } from "@/types";
 
 export function LoginClient() {
   const router = useRouter();
-  const [mode, setMode] = useState<"LOGIN" | "REGISTER">("LOGIN");
+  const [mode, setMode] = useState<"LOGIN" | "REGISTER" | "FORGOT">("LOGIN");
 
   // Campos de formulario
   const [email, setEmail] = useState("");
@@ -36,6 +40,7 @@ export function LoginClient() {
   // Estados visuales
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resetSent, setResetSent] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   const handleLogin = (e: React.FormEvent) => {
@@ -102,6 +107,41 @@ export function LoginClient() {
     });
   };
 
+  const handleForgotPassword = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setResetSent(false);
+
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail || !normalizedEmail.includes("@")) {
+      setError("Por favor ingresa un correo electrónico válido.");
+      return;
+    }
+
+    startTransition(async () => {
+      try {
+        const supabase = createClient();
+        const redirectTo = `${window.location.origin}/auth/callback?next=/reset-password`;
+        const { error: resetError } = await supabase.auth.resetPasswordForEmail(
+          normalizedEmail,
+          { redirectTo }
+        );
+
+        if (resetError) {
+          setError(
+            resetError.message ||
+              "No se pudo enviar el correo de recuperación. Intentá nuevamente en unos minutos."
+          );
+          return;
+        }
+
+        setResetSent(true);
+      } catch {
+        setError("Error de conexión al solicitar el restablecimiento.");
+      }
+    });
+  };
+
   return (
     <div className="min-h-[85vh] flex items-center justify-center p-3 sm:p-6">
       <div className="w-full max-w-md">
@@ -137,6 +177,7 @@ export function LoginClient() {
               onClick={() => {
                 setMode("LOGIN");
                 setError(null);
+                setResetSent(false);
               }}
               className={`py-2 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                 mode === "LOGIN"
@@ -152,6 +193,7 @@ export function LoginClient() {
               onClick={() => {
                 setMode("REGISTER");
                 setError(null);
+                setResetSent(false);
               }}
               className={`py-2 text-xs font-bold rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                 mode === "REGISTER"
@@ -238,8 +280,8 @@ export function LoginClient() {
                 </div>
               </div>
 
-              {/* Checkbox Recordarme */}
-              <div className="flex items-center justify-between pt-0.5">
+              {/* Checkbox Recordarme + Olvidé mi contraseña */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                 <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-blue-200 hover:text-white transition-colors">
                   <input
                     type="checkbox"
@@ -247,8 +289,20 @@ export function LoginClient() {
                     onChange={(e) => setRememberMe(e.target.checked)}
                     className="w-4 h-4 rounded border-[#2056A8] text-[#0F3E86] focus:ring-white/30 bg-[#0A2E65] cursor-pointer"
                   />
-                  <span>Recordar sesión en este dispositivo</span>
+                  <span>Recordar sesión</span>
                 </label>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("FORGOT");
+                    setError(null);
+                    setResetSent(false);
+                  }}
+                  className="text-xs text-cyan-300 hover:text-cyan-200 font-semibold hover:underline cursor-pointer"
+                >
+                  ¿Olvidaste tu contraseña?
+                </button>
               </div>
 
               {/* Botón de Ingreso */}
@@ -283,6 +337,102 @@ export function LoginClient() {
                 </button>
               </div>
             </form>
+          )}
+
+          {/* MODO 3: RESTABLECER CONTRASEÑA */}
+          {mode === "FORGOT" && (
+            <div className="space-y-4">
+              <div className="p-3 bg-[#0A2E65]/80 border border-[#1E57A8] rounded-2xl text-xs text-blue-100 flex items-start gap-2.5">
+                <KeyRound className="w-4 h-4 text-cyan-300 shrink-0 mt-0.5" />
+                <p>
+                  Ingresá tu correo y te enviaremos un enlace para crear una nueva contraseña.
+                </p>
+              </div>
+
+              {resetSent ? (
+                <div className="space-y-4">
+                  <div className="p-4 bg-emerald-950/70 border border-emerald-400/60 rounded-2xl text-xs text-emerald-100 flex items-start gap-2.5">
+                    <CheckCircle2 className="w-5 h-5 text-emerald-300 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-bold text-white mb-0.5">¡Correo enviado!</p>
+                      <p>
+                        Si <strong>{email}</strong> está registrado, vas a recibir un enlace para restablecer tu contraseña. Revisá también tu carpeta de spam.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("LOGIN");
+                      setError(null);
+                      setResetSent(false);
+                    }}
+                    className="w-full py-3 px-4 bg-white hover:bg-blue-50 text-[#0F3E86] font-black rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer text-sm"
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                    <span>Volver a Iniciar Sesión</span>
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleForgotPassword} className="space-y-3.5">
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="forgot-email"
+                      className="block text-xs font-bold text-blue-100 uppercase tracking-wider"
+                    >
+                      Correo Electrónico
+                    </label>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-blue-300">
+                        <Mail className="w-4 h-4" />
+                      </div>
+                      <input
+                        id="forgot-email"
+                        type="email"
+                        autoComplete="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="tu.correo@ejemplo.com"
+                        className="w-full pl-10 pr-4 py-2.5 bg-[#0A2E65] border border-[#2056A8] focus:border-white focus:ring-2 focus:ring-white/20 rounded-xl text-white placeholder:text-blue-300/50 text-sm transition-all outline-none"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isPending}
+                    className="w-full py-3 px-4 bg-white hover:bg-blue-50 text-[#0F3E86] font-black rounded-xl shadow-lg shadow-black/20 transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer text-sm"
+                  >
+                    {isPending ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin text-[#0F3E86]" />
+                        <span>Enviando enlace...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send className="w-4 h-4 text-[#0F3E86]" />
+                        <span>Enviar enlace de recuperación</span>
+                      </>
+                    )}
+                  </button>
+
+                  <div className="pt-2 text-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode("LOGIN");
+                        setError(null);
+                      }}
+                      className="text-xs text-cyan-300 hover:text-cyan-200 font-semibold hover:underline cursor-pointer inline-flex items-center gap-1"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>Volver a Iniciar Sesión</span>
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
           )}
 
           {/* MODO 2: REGISTRARSE */}
