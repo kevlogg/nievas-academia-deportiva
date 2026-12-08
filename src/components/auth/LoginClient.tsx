@@ -18,6 +18,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { loginAction, registerAction } from "@/lib/actions/auth.actions";
+import { InstallAppButton } from "@/components/pwa/InstallAppButton";
 import { UserRole } from "@/types";
 
 export function LoginClient() {
@@ -472,6 +473,9 @@ export function LoginClient() {
             </form>
           )}
         </div>
+
+        {/* Botón fijo para descargar/instalar la App PWA */}
+        <InstallAppButton variant="card" />
       </div>
     </div>
   );

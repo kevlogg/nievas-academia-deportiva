@@ -6,6 +6,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { Usuario } from "@/types";
 import { UserMenu } from "@/components/navigation/UserMenu";
+import { InstallAppButton } from "@/components/pwa/InstallAppButton";
 import { Shield, BarChart3, Users, CalendarDays, History, Tablet, Trophy, CreditCard, Award } from "lucide-react";
 
 interface NavbarProps {
@@ -233,8 +234,9 @@ export function Navbar({ currentUser }: NavbarProps) {
           </nav>
         )}
 
-        {/* User Menu & Log out */}
+        {/* Install App + User Menu & Log out */}
         <div className="flex items-center gap-2">
+          <InstallAppButton variant="navbar" />
           <UserMenu currentUser={currentUser} />
         </div>
       </div>

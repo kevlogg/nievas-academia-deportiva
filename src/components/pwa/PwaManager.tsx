@@ -2,7 +2,9 @@
 
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
-import { Download, X, Share, PlusSquare, Smartphone } from "lucide-react";
+import { Download, X, Share, PlusSquare, Smartphone, MoreVertical, ExternalLink } from "lucide-react";
+
+export const PWA_INSTALL_EVENT = "nievas_pwa_trigger_install";
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
@@ -19,6 +21,7 @@ export function PwaManager() {
   const [showBanner, setShowBanner] = useState(false);
   const [isIos, setIsIos] = useState(false);
   const [showIosModal, setShowIosModal] = useState(false);
+  const [showManualModal, setShowManualModal] = useState(false);
 
   useEffect(() => {
     // 1. Register Service Worker
@@ -48,16 +51,12 @@ export function PwaManager() {
       return; // No need to show install prompts
     }
 
-    // 3. Check dismissed flag in localStorage or Kiosk mode
-    if (localStorage.getItem("nievas_kiosk_mode") === "true") {
-      return;
-    }
+    const isKioskMode = localStorage.getItem("nievas_kiosk_mode") === "true";
     const dismissedUntil = localStorage.getItem("nievas_pwa_dismissed_until");
-    if (dismissedUntil && Number(dismissedUntil) > Date.now()) {
-      return;
-    }
+    const isDismissed = Boolean(dismissedUntil && Number(dismissedUntil) > Date.now());
+    const shouldAutoShow = !isKioskMode && !isDismissed;
 
-    // 4. Detect iOS Safari
+    // 3. Detect iOS device (Safari or in-app browser)
     const userAgent = window.navigator.userAgent.toLowerCase();
     const isIosDevice = /iphone|ipad|ipod/.test(userAgent);
     const isSafari =
@@ -66,19 +65,23 @@ export function PwaManager() {
       !userAgent.includes("crios") &&
       !userAgent.includes("fxios");
 
-    if (isIosDevice && isSafari && !alreadyInstalled) {
+    if (isIosDevice) {
       setIsIos(true);
-      // Wait 3 seconds before showing banner to avoid jarring the user
-      const timer = setTimeout(() => setShowBanner(true), 3000);
-      return () => clearTimeout(timer);
     }
 
-    // 5. Listen for beforeinstallprompt (Android / Chrome / Edge)
+    let iosTimer: ReturnType<typeof setTimeout> | undefined;
+    if (isIosDevice && isSafari && shouldAutoShow) {
+      // Wait 3 seconds before showing banner to avoid jarring the user
+      iosTimer = setTimeout(() => setShowBanner(true), 3000);
+    }
+
+    // 4. Listen for beforeinstallprompt (Android / Chrome / Edge)
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
-      // Show prompt after a short delay
-      setTimeout(() => setShowBanner(true), 2500);
+      if (shouldAutoShow) {
+        setTimeout(() => setShowBanner(true), 2500);
+      }
     };
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
@@ -88,23 +91,25 @@ export function PwaManager() {
       console.log("[PWA] Aplicación instalada exitosamente");
       setShowBanner(false);
       setDeferredPrompt(null);
+      setIsStandalone(true);
     };
     window.addEventListener("appinstalled", handleAppInstalled);
 
     return () => {
+      if (iosTimer) clearTimeout(iosTimer);
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
       window.removeEventListener("appinstalled", handleAppInstalled);
     };
   }, []);
 
-  const handleInstallClick = async () => {
+  const handleInstallClick = React.useCallback(async () => {
     if (isIos) {
       setShowIosModal(true);
       return;
     }
 
     if (!deferredPrompt) {
-      alert("Para instalar la app, abre las opciones de tu navegador (los 3 puntos arriba a la derecha) y selecciona 'Instalar aplicación' o 'Agregar a la pantalla principal'.");
+      setShowManualModal(true);
       return;
     }
 
@@ -114,7 +119,15 @@ export function PwaManager() {
       setShowBanner(false);
     }
     setDeferredPrompt(null);
-  };
+  }, [isIos, deferredPrompt]);
+
+  useEffect(() => {
+    const onManualTrigger = () => {
+      void handleInstallClick();
+    };
+    window.addEventListener(PWA_INSTALL_EVENT, onManualTrigger);
+    return () => window.removeEventListener(PWA_INSTALL_EVENT, onManualTrigger);
+  }, [handleInstallClick]);
 
   const handleDismiss = () => {
     setShowBanner(false);
@@ -122,7 +135,7 @@ export function PwaManager() {
     localStorage.setItem("nievas_pwa_dismissed_until", (Date.now() + 5 * 24 * 60 * 60 * 1000).toString());
   };
 
-  if (isStandalone || (!showBanner && !showIosModal)) {
+  if (isStandalone || (!showBanner && !showIosModal && !showManualModal)) {
     return null;
   }
 
@@ -240,6 +253,63 @@ export function PwaManager() {
                 setShowIosModal(false);
                 setShowBanner(false);
               }}
+              className="mt-4 w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 font-semibold text-xs text-white transition active:scale-95 shadow-md"
+            >
+              Entendido
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Manual Install Instructions Modal (Android / Desktop / In-App Browser) */}
+      {showManualModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="w-full max-w-sm bg-gradient-to-b from-[#0F2347] to-[#0A162D] border border-blue-500/40 rounded-2xl p-5 shadow-2xl text-white relative">
+            <button
+              onClick={() => setShowManualModal(false)}
+              className="absolute top-3.5 right-3.5 p-1 text-slate-400 hover:text-white rounded-lg hover:bg-white/10 transition"
+              aria-label="Cerrar instrucciones"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="flex items-center gap-3 mb-4">
+              <div className="relative w-12 h-12 rounded-xl overflow-hidden border border-cyan-400/30">
+                <Image
+                  src="/icons/icon-192x192.png"
+                  alt="Nievas Tatami"
+                  fill
+                  className="object-cover"
+                />
+              </div>
+              <div>
+                <h3 className="font-bold text-base text-cyan-200">Instalar Nievas Tatami</h3>
+                <p className="text-xs text-slate-300">Agregar a tu pantalla principal</p>
+              </div>
+            </div>
+
+            <div className="space-y-3.5 text-xs text-slate-200 bg-[#081225]/80 p-3.5 rounded-xl border border-blue-900/50">
+              <div className="flex items-start gap-3">
+                <div className="w-7 h-7 rounded-lg bg-amber-500/20 border border-amber-400/40 flex items-center justify-center shrink-0 text-amber-300 mt-0.5">
+                  <ExternalLink className="w-4 h-4" />
+                </div>
+                <p>
+                  Si abriste el enlace desde <strong>WhatsApp</strong>, toca los 3 puntos y elige <strong>&quot;Abrir en Chrome&quot;</strong> (o tu navegador).
+                </p>
+              </div>
+
+              <div className="flex items-start gap-3">
+                <div className="w-7 h-7 rounded-lg bg-blue-600/30 border border-blue-400/40 flex items-center justify-center shrink-0 text-cyan-300 mt-0.5">
+                  <MoreVertical className="w-4 h-4" />
+                </div>
+                <p>
+                  En Chrome o Edge, abre el menú (<strong>⋮</strong> arriba a la derecha) y toca <strong>&quot;Instalar aplicación&quot;</strong> o <strong>&quot;Agregar a la pantalla principal&quot;</strong>.
+                </p>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setShowManualModal(false)}
               className="mt-4 w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 font-semibold text-xs text-white transition active:scale-95 shadow-md"
             >
               Entendido
