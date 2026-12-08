@@ -1,0 +1,66 @@
+runConfig:
+  cpu: 1
+  memoryMiB: 1024
+  minInstances: 0
+  maxInstances: 10
+  concurrency: 80
+
+env:
+  - variable: NEXT_PUBLIC_APP_NAME
+    value: "Nievas Academia Deportiva"
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_APP_URL
+    value: "https://nievas-academia--kevdev-1234.us-central1.hosted.app"
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_KEVDEV_ALIAS
+    value: "kevin.loggia.mp"
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_KEVDEV_TITULAR
+    value: "Kevin Loggia (KevDev)"
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_KEVDEV_WHATSAPP
+    value: "5492235851419"
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_SUPABASE_ANON_KEY
+    value: "sb_publishable_DgQ4CFJc1Qi1t_Q0TvlVgw_YSPuN_07"
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: NEXT_PUBLIC_SUPABASE_URL
+    value: "https://ydophhbpkfurlspxczug.supabase.co"
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: KEVDEV_API_URL
+    value: "https://www.kevdev.net.ar"
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: KEVDEV_CLIENT_ID
+    value: "nievas"
+    availability:
+      - BUILD
+      - RUNTIME
+  - variable: KEVDEV_MP_ACCESS_TOKEN
+    secret: NIEVAS_KEVDEV_MP_ACCESS_TOKEN
+    availability:
+      - RUNTIME
+  - variable: KEVDEV_PAYMENTS_SECRET
+    secret: NIEVAS_KEVDEV_PAYMENTS_SECRET
+    availability:
+      - RUNTIME
+  - variable: SUPABASE_SERVICE_ROLE_KEY
+    secret: NIEVAS_SUPABASE_SERVICE_ROLE_KEY
+    availability:
+      - BUILD
+      - RUNTIME

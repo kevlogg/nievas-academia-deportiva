@@ -1,0 +1,33 @@
+name: Deploy to Firebase App Hosting
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-nievas-academia
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          project_id: kevdev-1234
+          workload_identity_provider: projects/1003636816468/locations/global/workloadIdentityPools/github-actions/providers/github
+          service_account: github-actions-deploy@kevdev-1234.iam.gserviceaccount.com
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Deploy to Firebase App Hosting
+        run: npx firebase-tools@latest deploy --only apphosting --project kevdev-1234 --non-interactive
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ steps.auth.outputs.credentials_file_path }}
